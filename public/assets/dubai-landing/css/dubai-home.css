@@ -304,6 +304,24 @@ section[id], footer[id] { scroll-margin-top: 100px; }
 }
 .tg-form-card .form-clt [aria-invalid="true"] { border-color: #d93025; }
 .tg-field-error { display: block; color: #d93025; font-size: 13px; margin-top: 6px; }
+.tg-time-slot-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.tg-time-slot-fieldset legend { margin: 0 0 4px; color: var(--header); font-size: 15px; font-weight: 700; }
+.tg-time-slot-fieldset > p { margin: 0 0 10px; color: var(--text); font-size: 13px; line-height: 1.45; }
+.tg-time-slot-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.tg-time-slot {
+    position: relative; display: flex; min-width: 0; min-height: 58px; padding: 9px 10px; border: 1px solid var(--border);
+    border-radius: 10px; background: var(--bg); cursor: pointer; flex-direction: column; justify-content: center;
+    transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease;
+}
+.tg-time-slot:hover { border-color: var(--theme-blue); background: #fff; }
+.tg-time-slot input { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.tg-time-slot-label { color: var(--header); font-size: 14px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.tg-time-slot-status { margin-top: 2px; color: #477059; font-size: 11px; font-weight: 700; line-height: 1.2; text-transform: uppercase; letter-spacing: .04em; }
+.tg-time-slot:has(input:checked) { border-color: var(--tg-red); background: rgba(227, 30, 36, .07); box-shadow: 0 0 0 3px rgba(227, 30, 36, .12); }
+.tg-time-slot:has(input:focus-visible) { outline: 3px solid rgba(14, 33, 69, .28); outline-offset: 2px; }
+.tg-time-slot.is-full { opacity: .48; filter: saturate(.35); cursor: not-allowed; background: #e9edf2; border-style: dashed; }
+.tg-time-slot.is-full:hover { border-color: var(--border); background: #e9edf2; }
+.tg-time-slot.is-full .tg-time-slot-status { color: #8b1e23; }
 .tg-consent { font-size: 13px; max-width: 360px; line-height: 1.6; }
 .tg-alert { display: flex; gap: 12px; align-items: flex-start; padding: 14px 18px; border-radius: 8px; margin-bottom: 22px; font-size: 15px; line-height: 1.6; }
 .tg-alert i { font-size: 20px; margin-top: 2px; }
@@ -373,6 +391,12 @@ section[id], footer[id] { scroll-margin-top: 100px; }
     .tg-app.tg-sheet-open .tg-form-card .tg-col-message { flex: 0 0 50%; max-width: 50%; }
     .tg-app.tg-sheet-open .tg-form-card .tg-consent-check { font-size: 13px; }
     .tg-app.tg-sheet-open .tg-form-card .tg-alert { margin-bottom: 12px; padding: 10px 14px; }
+    .tg-app.tg-sheet-open .tg-form-card .tg-time-slot-fieldset legend { font-size: 13px; }
+    .tg-app.tg-sheet-open .tg-form-card .tg-time-slot-fieldset > p { margin-bottom: 7px; font-size: 11px; }
+    .tg-app.tg-sheet-open .tg-form-card .tg-time-slot-grid { gap: 7px; }
+    .tg-app.tg-sheet-open .tg-form-card .tg-time-slot { min-height: 48px; padding: 6px 8px; }
+    .tg-app.tg-sheet-open .tg-form-card .tg-time-slot-label { font-size: 12px; }
+    .tg-app.tg-sheet-open .tg-form-card .tg-time-slot-status { font-size: 9px; }
 }
 
 /* Confirmation shown in place of the form after a successful enquiry */

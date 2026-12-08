@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\DubaiCounsellingSlots;
 use App\Support\DubaiPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,12 +23,14 @@ class DubaiPageController extends Controller
     /**
      * Render the CMS-driven Study in Dubai landing page.
      */
-    public function show(): View
+    public function show(DubaiCounsellingSlots $slots): View
     {
         $tracking = DubaiPage::tracking();
+        $page = DubaiPage::content();
+        $page['counsellingSlots'] = $slots->all();
 
         return view('dubai.show', [
-            'page' => DubaiPage::content(),
+            'page' => $page,
             'tracking' => [
                 'enabled' => $tracking['enabled'] === '1',
                 'metaPixelId' => $tracking['meta_pixel_id'],

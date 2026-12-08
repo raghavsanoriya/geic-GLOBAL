@@ -6,6 +6,7 @@ use App\Models\CmsPage;
 use App\Models\CmsPageState;
 use App\Rules\ValidEnquiryPhone;
 use App\Support\DestinationCatalog;
+use App\Support\DubaiCounsellingSlots;
 use App\Support\DubaiPage;
 use App\Support\RecordWebsiteEnquiry;
 use Illuminate\Http\JsonResponse;
@@ -14,10 +15,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class CounsellingEnquiryController extends Controller
 {
-    public function __construct(private RecordWebsiteEnquiry $enquiries) {}
+    public function __construct(private RecordWebsiteEnquiry $enquiries, private DubaiCounsellingSlots $dubaiSlots) {}
 
     /**
      * Store the standalone campaign landing-page profile request.
@@ -220,6 +222,7 @@ class CounsellingEnquiryController extends Controller
             'study_level' => ['required', Rule::in(['Undergraduate', 'Postgraduate', 'Not sure yet'])],
             'preferred_intake' => ['required', Rule::in(['September intake', 'January intake', 'May intake', 'Not sure yet'])],
             'budget' => ['required', Rule::in(DubaiPage::BUDGETS)],
+            'time_slot' => ['required', 'string', 'max:32'],
             'preferred_course' => ['nullable', 'string', 'max:160'],
             'message' => ['nullable', 'string', 'max:1200'],
             'consent' => ['accepted'],
@@ -228,6 +231,8 @@ class CounsellingEnquiryController extends Controller
             'phone.regex' => 'Enter a valid phone number using digits and standard phone symbols.',
             'consent.accepted' => 'Please allow our counsellor to contact you about this enquiry.',
             'budget.required' => 'Please choose your approximate budget.',
+            'time_slot.required' => 'Please choose an available counselling time.',
+            'time_slot.in' => 'That counselling time is no longer available. Please choose another slot.',
         ]);
 
         if ($validator->fails()) {
@@ -236,24 +241,30 @@ class CounsellingEnquiryController extends Controller
 
         $data = $validator->validated();
 
-        $this->enquiries->store([
-            'destination' => DubaiPage::DESTINATION,
-            'full_name' => $data['full_name'],
-            'email' => $data['email'],
-            'phone' => $data['phone'],
-            'city' => filled($data['city'] ?? null) ? $data['city'] : 'Not provided',
-            'study_level' => $data['study_level'],
-            'preferred_intake' => $data['preferred_intake'],
-            'preferred_course' => $data['preferred_course'] ?? null,
-            'english_test' => 'Not sure yet',
-            'message' => trim('Approx. yearly budget: '.$data['budget'].'
+        try {
+            $this->dubaiSlots->reserve($data['time_slot'], fn (): int => $this->enquiries->store([
+                'destination' => DubaiPage::DESTINATION,
+                'full_name' => $data['full_name'],
+                'email' => $data['email'],
+                'phone' => $data['phone'],
+                'city' => filled($data['city'] ?? null) ? $data['city'] : 'Not provided',
+                'study_level' => $data['study_level'],
+                'preferred_intake' => $data['preferred_intake'],
+                'preferred_time_slot' => $data['time_slot'],
+                'preferred_course' => $data['preferred_course'] ?? null,
+                'english_test' => 'Not sure yet',
+                'message' => trim('Approx. yearly budget: '.$data['budget'].'
+Preferred counselling time: '.$data['time_slot'].'
 '.($data['message'] ?? '')),
-            'source_page' => DubaiPage::PUBLIC_PATH,
-            'source_form' => 'Dubai landing page enquiry',
-            ...$this->trackingAttributes($request),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ], $data);
+                'source_page' => DubaiPage::PUBLIC_PATH,
+                'source_form' => 'Dubai landing page enquiry',
+                ...$this->trackingAttributes($request),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ], $data));
+        } catch (ValidationException $exception) {
+            return redirect($returnUrl)->withErrors($exception->errors())->withInput();
+        }
 
         $this->recordConversion($request, DubaiPage::PUBLIC_PATH, DubaiPage::DESTINATION);
 

@@ -108,6 +108,24 @@
                                     @error('preferred_course')<span class="tg-field-error">{{ $message }}</span>@enderror
                                 </div>
                             </div>
+                            <div class="col-12 tg-col-time-slots">
+                                <fieldset class="tg-time-slot-fieldset" @error('time_slot') aria-describedby="enq-time-slot-help enq-time-slot-error" @else aria-describedby="enq-time-slot-help" @enderror>
+                                    <legend>Preferred counselling time *</legend>
+                                    <p id="enq-time-slot-help">All times are in IST. Full slots remain visible but cannot be selected.</p>
+                                    <div class="tg-time-slot-grid">
+                                        @foreach ($page['counsellingSlots'] as $slot)
+                                            @php($isFull = $slot['full'])
+                                            @php($slotId = 'enq-time-'.str($slot['value'])->slug())
+                                            <label @class(['tg-time-slot', 'is-full' => $isFull]) for="{{ $slotId }}">
+                                                <input type="radio" id="{{ $slotId }}" name="time_slot" value="{{ $slot['value'] }}" required @disabled($isFull) @checked($oldText('time_slot') === $slot['value'])>
+                                                <span class="tg-time-slot-label">{{ $slot['value'] }}</span>
+                                                <span class="tg-time-slot-status">{{ $isFull ? 'Full' : $slot['remaining'].' spots left' }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    @error('time_slot')<span class="tg-field-error" id="enq-time-slot-error">{{ $message }}</span>@enderror
+                                </fieldset>
+                            </div>
                             <div class="col-12 tg-col-message">
                                 <div class="form-clt">
                                     <label for="enq-message">Message</label>

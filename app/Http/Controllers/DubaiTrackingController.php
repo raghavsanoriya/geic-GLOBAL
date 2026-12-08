@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SiteContent;
+use App\Support\DubaiCounsellingSlots;
 use App\Support\DubaiPage;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
@@ -43,12 +44,14 @@ class DubaiTrackingController extends Controller
 
         $canViewLeads = $request->user()?->can('enquiries.view') ?? false;
         $filters = $this->filters($request);
+        $slotStats = app(DubaiCounsellingSlots::class)->all();
 
         return view('admin.tracking.dubai', [
             'tracking' => $tracking,
             'prefilledFromExpo' => $prefilledFromExpo,
             'canViewLeads' => $canViewLeads,
             'stats' => $canViewLeads ? $this->stats() : null,
+            'slotStats' => $slotStats,
             'leads' => $leads = $canViewLeads ? $this->filteredLeads($filters) : null,
             'repeatCounts' => $leads ? $this->repeatCounts(collect($leads->items())) : [],
             'filters' => $filters,
@@ -56,12 +59,79 @@ class DubaiTrackingController extends Controller
                 'levels' => ['Undergraduate', 'Postgraduate', 'Not sure yet'],
                 'intakes' => ['September intake', 'January intake', 'May intake', 'Not sure yet'],
                 'budgets' => DubaiPage::BUDGETS,
+                'slots' => array_column($slotStats, 'value'),
                 'sources' => $canViewLeads ? $this->sources() : [],
                 'periods' => ['today' => 'Today', '7' => 'Last 7 days', '30' => 'Last 30 days', 'all' => 'All time'],
                 'duplicates' => ['' => 'All entries', 'duplicates' => 'Duplicates only', 'unique' => 'One per student'],
             ],
             'publicUrl' => url(DubaiPage::PUBLIC_PATH),
         ]);
+    }
+
+    /** Update the selectable times and their booking limits. */
+    public function updateSlots(Request $request): RedirectResponse
+    {
+        Gate::authorize('ads.manage');
+
+        $validated = $request->validate([
+            'slots' => ['required', 'array', 'max:50'],
+            'slots.*.id' => ['required', 'integer', 'exists:dubai_counselling_slots,id'],
+            'slots.*.slot' => ['required', 'string', 'max:32', 'distinct'],
+            'slots.*.capacity' => ['required', 'integer', 'min:1', 'max:500'],
+            'slots.*.is_blocked' => ['nullable', 'boolean'],
+            'slots.*.delete' => ['nullable', 'boolean'],
+            'new_slot' => ['nullable', 'string', 'max:32', 'unique:dubai_counselling_slots,slot'],
+            'new_capacity' => ['nullable', 'required_with:new_slot', 'integer', 'min:1', 'max:500'],
+        ]);
+
+        $archived = 0;
+
+        DB::transaction(function () use ($validated, &$archived): void {
+            foreach ($validated['slots'] as $input) {
+                $slot = DB::table('dubai_counselling_slots')->where('id', $input['id'])->lockForUpdate()->first();
+
+                if (! $slot) {
+                    continue;
+                }
+
+                $booked = DB::table('dubai_counselling_bookings')->where('slot_id', $slot->id)->count();
+
+                if ((bool) ($input['delete'] ?? false)) {
+                    if ($booked === 0) {
+                        DB::table('dubai_counselling_slots')->where('id', $slot->id)->delete();
+                    } else {
+                        DB::table('dubai_counselling_slots')->where('id', $slot->id)->update(['is_blocked' => true, 'updated_at' => now()]);
+                        $archived++;
+                    }
+
+                    continue;
+                }
+
+                DB::table('dubai_counselling_slots')->where('id', $slot->id)->update([
+                    'slot' => trim($input['slot']),
+                    'capacity' => $input['capacity'],
+                    'is_blocked' => (bool) ($input['is_blocked'] ?? false),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            if (filled($validated['new_slot'] ?? null)) {
+                DB::table('dubai_counselling_slots')->insert([
+                    'slot' => trim($validated['new_slot']),
+                    'capacity' => $validated['new_capacity'],
+                    'is_blocked' => false,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+
+        $message = 'Dubai counselling slots updated.';
+        if ($archived > 0) {
+            $message .= ' Slots with existing bookings were blocked instead of deleted so booking history stays intact.';
+        }
+
+        return back()->with('status', $message);
     }
 
     public function update(Request $request): RedirectResponse
@@ -133,10 +203,10 @@ class DubaiTrackingController extends Controller
         return response()->streamDownload(function () use ($filters, $budgetPrefix, $repeatCounts, $cell): void {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // UTF-8 marker so Excel shows ₹ correctly
-            fputcsv($out, ['Received', 'Name', 'Email', 'Phone', 'City', 'Study level', 'Preferred intake', 'Study budget', 'Course of interest', 'Message', 'Source', 'Medium', 'Campaign', 'Times submitted']);
+            fputcsv($out, ['Received', 'Name', 'Email', 'Phone', 'City', 'Study level', 'Preferred intake', 'Counselling slot', 'Study budget', 'Course of interest', 'Message', 'Source', 'Medium', 'Campaign', 'Times submitted']);
 
             $this->leadQuery($filters)
-                ->select(['id', 'full_name', 'email', 'phone', 'city', 'study_level', 'preferred_intake', 'preferred_course', 'message', 'utm_source', 'utm_medium', 'utm_campaign', 'created_at'])
+                ->select(['id', 'full_name', 'email', 'phone', 'city', 'study_level', 'preferred_intake', 'preferred_time_slot', 'preferred_course', 'message', 'utm_source', 'utm_medium', 'utm_campaign', 'created_at'])
                 ->chunk(500, function (Collection $leads) use ($out, $budgetPrefix, $repeatCounts, $cell): void {
                     foreach ($leads as $lead) {
                         $message = (string) $lead->message;
@@ -147,7 +217,7 @@ class DubaiTrackingController extends Controller
                         fputcsv($out, array_map($cell, [
                             Carbon::parse($lead->created_at)->format('Y-m-d H:i'),
                             $lead->full_name, $lead->email, $lead->phone, $lead->city,
-                            $lead->study_level, $lead->preferred_intake, $budget, $lead->preferred_course, $note,
+                            $lead->study_level, $lead->preferred_intake, $lead->preferred_time_slot, $budget, $lead->preferred_course, $note,
                             $lead->utm_source ?: 'Direct', $lead->utm_medium, $lead->utm_campaign,
                             max((int) ($repeatCounts['email'][$lead->email] ?? 1), (int) ($repeatCounts['phone'][$lead->phone] ?? 1)),
                         ]));
@@ -184,7 +254,7 @@ class DubaiTrackingController extends Controller
         ];
     }
 
-    /** @return array{q: string, level: string, intake: string, budget: string, source: string, period: string, dup: string} */
+    /** @return array{q: string, level: string, intake: string, slot: string, budget: string, source: string, period: string, dup: string} */
     private function filters(Request $request): array
     {
         $text = fn (string $key): string => is_string($request->query($key)) ? mb_substr(trim($request->query($key)), 0, 160) : '';
@@ -193,6 +263,7 @@ class DubaiTrackingController extends Controller
             'q' => $text('q'),
             'level' => $text('level'),
             'intake' => $text('intake'),
+            'slot' => mb_substr($text('slot'), 0, 32),
             'budget' => in_array($text('budget'), DubaiPage::BUDGETS, true) ? $text('budget') : '',
             'source' => $text('source'),
             'period' => in_array($text('period'), ['today', '7', '30', 'all'], true) ? $text('period') : 'all',
@@ -200,15 +271,15 @@ class DubaiTrackingController extends Controller
         ];
     }
 
-    /** @param array{q: string, level: string, intake: string, budget: string, source: string, period: string, dup: string} $filters */
+    /** @param array{q: string, level: string, intake: string, slot: string, budget: string, source: string, period: string, dup: string} $filters */
     private function filteredLeads(array $filters): LengthAwarePaginator
     {
         return $this->leadQuery($filters)
-            ->paginate(25, ['id', 'full_name', 'email', 'phone', 'city', 'study_level', 'preferred_intake', 'message', 'utm_source', 'utm_campaign', 'created_at'])
+            ->paginate(25, ['id', 'full_name', 'email', 'phone', 'city', 'study_level', 'preferred_intake', 'preferred_time_slot', 'message', 'utm_source', 'utm_campaign', 'created_at'])
             ->withQueryString();
     }
 
-    /** @param array{q: string, level: string, intake: string, budget: string, source: string, period: string, dup: string} $filters */
+    /** @param array{q: string, level: string, intake: string, slot: string, budget: string, source: string, period: string, dup: string} $filters */
     private function leadQuery(array $filters): Builder
     {
         return DB::table('counselling_enquiries')
@@ -219,6 +290,7 @@ class DubaiTrackingController extends Controller
             })
             ->when($filters['level'] !== '', fn ($query) => $query->where('study_level', $filters['level']))
             ->when($filters['intake'] !== '', fn ($query) => $query->where('preferred_intake', $filters['intake']))
+            ->when($filters['slot'] !== '', fn ($query) => $query->where('preferred_time_slot', $filters['slot']))
             ->when($filters['budget'] !== '', fn ($query) => $query->where('message', 'like', 'Approx. yearly budget: '.$filters['budget'].'%'))
             ->when($filters['source'] === 'direct', fn ($query) => $query->where(fn ($inner) => $inner->whereNull('utm_source')->orWhere('utm_source', '')))
             ->when($filters['source'] !== '' && $filters['source'] !== 'direct', fn ($query) => $query->where('utm_source', $filters['source']))

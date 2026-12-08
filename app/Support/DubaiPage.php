@@ -33,6 +33,27 @@ class DubaiPage
         '₹25–35 Lakhs – Premium & High-Ranking Universities',
     ];
 
+    /** Counselling appointment times displayed on the Dubai enquiry form. */
+    public const TIME_SLOTS = [
+        '10:30 - 11:30',
+        '11:30 - 12:00',
+        '12:00 - 12:30',
+        '12:30 - 1:00',
+        '1:30 - 2:00',
+        '2:00 - 2:30',
+        '3:00 - 3:30',
+        '3:30 - 4:00',
+    ];
+
+    /** Slots that remain visible for context but cannot be selected. */
+    public const FULL_TIME_SLOTS = [
+        '12:00 - 12:30',
+        '3:00 - 3:30',
+    ];
+
+    /** Maximum confirmed bookings allowed in each selectable slot. */
+    public const TIME_SLOT_CAPACITY = 15;
+
     /** Editors type this alone in a field to hide that item (blank fields fall back to defaults). */
     public const HIDE_TOKEN = '-';
 

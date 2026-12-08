@@ -21,6 +21,10 @@ class DubaiLandingPageTest extends TestCase
             ->assertOk()
             ->assertSee('Study In Dubai With')
             ->assertSee('From First Call To Landing In Dubai')
+            ->assertSee('Preferred counselling time')
+            ->assertSee('10:30 - 11:30')
+            ->assertSee('12:00 - 12:30')
+            ->assertSee('Full')
             ->assertSee('action="'.route('dubai.enquire').'"', false)
             ->assertDontSee('fbevents.js');
     }
@@ -91,11 +95,13 @@ class DubaiLandingPageTest extends TestCase
             'study_level' => 'Postgraduate',
             'preferred_intake' => 'September intake',
             'budget' => '₹15–25 Lakhs – Preferred University Options',
+            'time_slot' => '10:30 - 11:30',
             'preferred_course' => 'MBA',
             'message' => 'Please call me.',
             'consent' => '1',
             'utm_source' => 'facebook',
             'utm_campaign' => 'dubai-leads',
+            'preferred_time_slot' => '10:30 - 11:30',
         ])
             ->assertRedirect('/dubai#contact')
             ->assertSessionHas('enquiry_success')
@@ -109,16 +115,69 @@ class DubaiLandingPageTest extends TestCase
             'utm_source' => 'facebook',
             'utm_campaign' => 'dubai-leads',
             'message' => 'Approx. yearly budget: ₹15–25 Lakhs – Preferred University Options
+Preferred counselling time: 10:30 - 11:30
 Please call me.',
         ]);
+        $enquiryId = DB::table('counselling_enquiries')->where('email', 'dubai.student@example.com')->value('id');
+        $this->assertDatabaseHas('dubai_counselling_bookings', ['enquiry_id' => $enquiryId]);
         $this->assertDatabaseHas('site_events', ['event_type' => 'form_submit', 'path' => '/dubai', 'label' => 'Dubai & UAE']);
+    }
+
+    public function test_slot_becomes_full_after_fifteen_bookings(): void
+    {
+        $slot = DB::table('dubai_counselling_slots')->where('slot', '10:30 - 11:30')->first();
+
+        foreach (range(1, 14) as $number) {
+            $enquiryId = DB::table('counselling_enquiries')->insertGetId([
+                'destination' => DubaiPage::DESTINATION, 'full_name' => "Booked Student {$number}",
+                'email' => "booked{$number}@example.com", 'phone' => '900000'.str_pad((string) $number, 4, '0', STR_PAD_LEFT),
+                'city' => 'Indore', 'study_level' => 'Postgraduate', 'preferred_intake' => 'September intake',
+                'preferred_time_slot' => $slot->slot, 'english_test' => 'Not sure yet', 'source_page' => DubaiPage::PUBLIC_PATH,
+                'source' => 'website', 'metadata' => '{}', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('dubai_counselling_bookings')->insert(['slot_id' => $slot->id, 'enquiry_id' => $enquiryId, 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        $this->get('/dubai')->assertOk()->assertSee('1 spots left');
+
+        $payload = [
+            'full_name' => 'Fifteenth Student', 'email' => 'fifteenth@example.com', 'phone' => '+91 98765 43210',
+            'study_level' => 'Postgraduate', 'preferred_intake' => 'September intake', 'budget' => DubaiPage::BUDGETS[0],
+            'time_slot' => $slot->slot, 'consent' => '1',
+        ];
+
+        $this->post(route('dubai.enquire'), $payload)->assertSessionHasNoErrors()->assertSessionHas('dubai_lead', true);
+        $this->assertSame(15, DB::table('dubai_counselling_bookings')->where('slot_id', $slot->id)->count());
+        $this->get('/dubai')->assertOk()->assertSee('Full');
+
+        $this->post(route('dubai.enquire'), [...$payload, 'email' => 'sixteenth@example.com'])
+            ->assertRedirect('/dubai#contact')->assertSessionHasErrors('time_slot');
+        $this->assertSame(15, DB::table('dubai_counselling_bookings')->where('slot_id', $slot->id)->count());
     }
 
     public function test_dubai_enquiry_requires_contact_details_and_consent(): void
     {
         $this->post(route('dubai.enquire'), [])
             ->assertRedirect('/dubai#contact')
-            ->assertSessionHasErrors(['full_name', 'email', 'phone', 'study_level', 'preferred_intake', 'budget', 'consent']);
+            ->assertSessionHasErrors(['full_name', 'email', 'phone', 'study_level', 'preferred_intake', 'budget', 'time_slot', 'consent']);
+
+        $this->assertDatabaseMissing('counselling_enquiries', ['source_page' => '/dubai']);
+    }
+
+    public function test_full_dubai_counselling_slots_cannot_be_submitted(): void
+    {
+        $this->post(route('dubai.enquire'), [
+            'full_name' => 'Dubai Student',
+            'email' => 'dubai.student@example.com',
+            'phone' => '+91 98765 43210',
+            'study_level' => 'Postgraduate',
+            'preferred_intake' => 'September intake',
+            'budget' => '₹15–25 Lakhs – Preferred University Options',
+            'time_slot' => '12:00 - 12:30',
+            'consent' => '1',
+        ])
+            ->assertRedirect('/dubai#contact')
+            ->assertSessionHasErrors(['time_slot']);
 
         $this->assertDatabaseMissing('counselling_enquiries', ['source_page' => '/dubai']);
     }
@@ -149,6 +208,30 @@ Please call me.',
             ->assertSee('Dubai lead tracking')
             ->assertSee('Dubai enquiries')
             ->assertSee('All study levels');
+    }
+
+    public function test_admin_can_adjust_capacity_block_and_add_slots(): void
+    {
+        $manager = $this->admin(['admin_permissions' => ['ads.view', 'ads.manage', 'enquiries.view']]);
+        $slot = DB::table('dubai_counselling_slots')->where('slot', '10:30 - 11:30')->first();
+
+        $this->actingAs($manager)->put(route('admin.dubai-tracking.slots.update'), [
+            'slots' => [[
+                'id' => $slot->id, 'slot' => $slot->slot, 'capacity' => 20, 'is_blocked' => '1',
+            ]],
+            'new_slot' => '4:00 - 4:30', 'new_capacity' => 12,
+        ])->assertRedirect()->assertSessionHas('status');
+
+        $this->assertDatabaseHas('dubai_counselling_slots', ['id' => $slot->id, 'capacity' => 20, 'is_blocked' => true]);
+        $this->assertDatabaseHas('dubai_counselling_slots', ['slot' => '4:00 - 4:30', 'capacity' => 12, 'is_blocked' => false]);
+        $this->get('/dubai')->assertOk()->assertSee('4:00 - 4:30')->assertSee('12 spots left');
+
+        $this->post(route('dubai.enquire'), [
+            'full_name' => 'New Slot Student', 'email' => 'newslot@example.com', 'phone' => '+91 98765 43210',
+            'study_level' => 'Postgraduate', 'preferred_intake' => 'September intake', 'budget' => DubaiPage::BUDGETS[0],
+            'time_slot' => '4:00 - 4:30', 'consent' => '1',
+        ])->assertSessionHasNoErrors()->assertSessionHas('dubai_lead', true);
+        $this->assertDatabaseHas('counselling_enquiries', ['email' => 'newslot@example.com', 'preferred_time_slot' => '4:00 - 4:30']);
     }
 
     public function test_tracking_page_filters_dubai_leads_and_flags_duplicates(): void
