@@ -13,7 +13,9 @@ class MirrorPageTest extends TestCase
         $response->assertOk();
         $response->assertSee('Trans Globe', false);
         $response->assertSee('assets/design_1/css/app.min.css', false);
-        $response->assertDontSee('id="tg-home-offer"', false);
+        $response->assertSee('id="tg-dubai-popup"', false);
+        $response->assertSee('Dubai intake now open');
+        $response->assertSee('href="/dubai"', false);
         $response->assertSee('Book Free Counselling', false);
     }
 

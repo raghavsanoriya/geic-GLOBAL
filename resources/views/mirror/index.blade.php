@@ -1065,4 +1065,5 @@
     });
 </script>
 
+@include('components.home-dubai-intake-modal', ['cms' => $cms])
 @include('mirror.partials.footer', ['siteCms' => $cms])
