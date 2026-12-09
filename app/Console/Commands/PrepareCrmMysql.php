@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\CrmMysqlBackup;
 use App\Support\CrmSqliteTransfer;
 use App\Support\CrmSqliteTransferException;
 use Dotenv\Dotenv;
@@ -106,7 +107,7 @@ class PrepareCrmMysql extends Command
                 throw new RuntimeException('Existing WordPress data changed and requires a refreshed backup/review.');
             }
             foreach ($existing as $table) {
-                if (! isset($protected[$table]) && $table !== 'migrations' && ! CrmSqliteTransfer::isApplicationTable($table)) {
+                if (! isset($protected[$table]) && ! CrmMysqlBackup::isBackedUpTable($table)) {
                     throw new RuntimeException('An unexpected target table requires review.');
                 }
             }

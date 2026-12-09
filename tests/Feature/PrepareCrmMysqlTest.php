@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Support\CrmSqliteTransfer;
+use App\Support\CrmMysqlBackup;
 use Dotenv\Dotenv;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -184,7 +184,7 @@ class PrepareCrmMysqlTest extends TestCase
         $this->assertTrue(app()->environment('testing'));
         $target->getSchemaBuilder()->disableForeignKeyConstraints();
         foreach (array_keys($manifest['tables']) as $table) {
-            $this->assertTrue($table === 'migrations' || CrmSqliteTransfer::isApplicationTable($table));
+            $this->assertTrue(CrmMysqlBackup::isBackedUpTable($table));
             $target->getSchemaBuilder()->drop($table);
         }
 
