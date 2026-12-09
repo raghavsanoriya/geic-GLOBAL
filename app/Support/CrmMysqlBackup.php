@@ -7,6 +7,20 @@ use RuntimeException;
 
 class CrmMysqlBackup
 {
+    /**
+     * Application tables created after the SQLite-to-MySQL transfer; they are backed up but never transferred.
+     *
+     * @var list<string>
+     */
+    private const RELEASE_ONLY_TABLES = ['dubai_counselling_slots', 'dubai_counselling_bookings'];
+
+    public static function isBackedUpTable(string $name): bool
+    {
+        return $name === 'migrations'
+            || CrmSqliteTransfer::isApplicationTable($name)
+            || in_array($name, self::RELEASE_ONLY_TABLES, true);
+    }
+
     /** @return array<string, int> */
     public function create(Connection $connection, string $path): array
     {
@@ -15,7 +29,7 @@ class CrmMysqlBackup
         }
         $tables = [];
         foreach ($connection->getSchemaBuilder()->getTableListing($connection->getDatabaseName(), schemaQualified: false) as $table) {
-            if ($table === 'migrations' || CrmSqliteTransfer::isApplicationTable($table)) {
+            if (self::isBackedUpTable($table)) {
                 $tables[] = $table;
             } elseif (! str_starts_with($table, 'wplb_')) {
                 $safeTable = preg_match('/\A[a-z][a-z0-9_]{0,62}\z/D', $table) === 1 ? $table : 'invalid_identifier';

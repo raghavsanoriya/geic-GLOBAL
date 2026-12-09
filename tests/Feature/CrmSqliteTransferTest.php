@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\BlogPost;
 use App\Models\User;
 use App\Support\BlogCatalog;
+use App\Support\CrmMysqlBackup;
 use App\Support\CrmSqliteTransfer;
 use App\Support\CrmSqliteTransferException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +31,18 @@ class CrmSqliteTransferTest extends TestCase
             File::deleteDirectory($this->fixture);
         }
         parent::tearDown();
+    }
+
+    public function test_every_migrated_table_is_recognised_so_release_backups_do_not_block_deployments(): void
+    {
+        $unrecognised = array_values(array_filter(
+            DB::getSchemaBuilder()->getTableListing(schemaQualified: false),
+            fn (string $table): bool => ! str_starts_with($table, 'sqlite_') && ! CrmMysqlBackup::isBackedUpTable($table),
+        ));
+
+        $this->assertSame([], $unrecognised);
+        $this->assertFalse(CrmMysqlBackup::isBackedUpTable('unknown_plugin_table'));
+        $this->assertFalse(CrmSqliteTransfer::isApplicationTable('dubai_counselling_slots'));
     }
 
     public function test_copy_preserves_original_ids_credentials_metadata_and_failed_deliveries_without_resending(): void
