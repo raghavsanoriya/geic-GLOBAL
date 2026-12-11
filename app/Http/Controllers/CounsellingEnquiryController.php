@@ -207,7 +207,20 @@ class CounsellingEnquiryController extends Controller
      */
     public function storeDubai(Request $request): RedirectResponse
     {
-        $returnUrl = DubaiPage::PUBLIC_PATH.'#contact';
+        return $this->storeDubaiLead($request, DubaiPage::PUBLIC_PATH, 'Dubai landing page enquiry');
+    }
+
+    /**
+     * Store an enquiry from the influencer copy of the Dubai page as an influencer marketing lead.
+     */
+    public function storeDubaiInfluencer(Request $request): RedirectResponse
+    {
+        return $this->storeDubaiLead($request, DubaiPage::INFLUENCER_PATH, DubaiPage::INFLUENCER_SOURCE_FORM);
+    }
+
+    private function storeDubaiLead(Request $request, string $sourcePage, string $sourceForm): RedirectResponse
+    {
+        $returnUrl = $sourcePage.'#contact';
 
         if ($request->filled('website')) {
             return redirect($returnUrl)
@@ -256,8 +269,8 @@ class CounsellingEnquiryController extends Controller
                 'message' => trim('Approx. yearly budget: '.$data['budget'].'
 Preferred counselling time: '.$data['time_slot'].'
 '.($data['message'] ?? '')),
-                'source_page' => DubaiPage::PUBLIC_PATH,
-                'source_form' => 'Dubai landing page enquiry',
+                'source_page' => $sourcePage,
+                'source_form' => $sourceForm,
                 ...$this->trackingAttributes($request),
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -266,7 +279,7 @@ Preferred counselling time: '.$data['time_slot'].'
             return redirect($returnUrl)->withErrors($exception->errors())->withInput();
         }
 
-        $this->recordConversion($request, DubaiPage::PUBLIC_PATH, DubaiPage::DESTINATION);
+        $this->recordConversion($request, $sourcePage, DubaiPage::DESTINATION);
 
         return redirect($returnUrl)
             ->with('enquiry_success', 'Thank you. Our Indore counselling team will contact you shortly.')

@@ -15,9 +15,15 @@ class DubaiPageController extends Controller
      */
     public function canonical(Request $request): RedirectResponse
     {
-        $query = $request->getQueryString();
+        return $this->redirectWithQuery($request, DubaiPage::PUBLIC_PATH);
+    }
 
-        return redirect(DubaiPage::PUBLIC_PATH.($query ? '?'.$query : ''), 301);
+    /**
+     * Send the release-bridge path back to the influencer copy, keeping campaign parameters.
+     */
+    public function influencerCanonical(Request $request): RedirectResponse
+    {
+        return $this->redirectWithQuery($request, DubaiPage::INFLUENCER_PATH);
     }
 
     /**
@@ -25,12 +31,27 @@ class DubaiPageController extends Controller
      */
     public function show(DubaiCounsellingSlots $slots): View
     {
+        return $this->render($slots, route('dubai.enquire'), DubaiPage::PUBLIC_PATH);
+    }
+
+    /**
+     * Render the influencer copy of the Dubai page; its enquiries are stored as influencer marketing leads.
+     */
+    public function influencer(DubaiCounsellingSlots $slots): View
+    {
+        return $this->render($slots, route('dubai-copy.enquire'), DubaiPage::INFLUENCER_PATH);
+    }
+
+    private function render(DubaiCounsellingSlots $slots, string $enquireUrl, string $canonicalPath): View
+    {
         $tracking = DubaiPage::tracking();
         $page = DubaiPage::content();
         $page['counsellingSlots'] = $slots->all();
 
         return view('dubai.show', [
             'page' => $page,
+            'enquireUrl' => $enquireUrl,
+            'canonicalUrl' => url($canonicalPath),
             'tracking' => [
                 'enabled' => $tracking['enabled'] === '1',
                 'metaPixelId' => $tracking['meta_pixel_id'],
@@ -38,5 +59,12 @@ class DubaiPageController extends Controller
                 'googleAdsConversionLabel' => $tracking['google_ads_conversion_label'],
             ],
         ]);
+    }
+
+    private function redirectWithQuery(Request $request, string $path): RedirectResponse
+    {
+        $query = $request->getQueryString();
+
+        return redirect($path.($query ? '?'.$query : ''), 301);
     }
 }

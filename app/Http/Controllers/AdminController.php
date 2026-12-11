@@ -14,6 +14,7 @@ use App\Support\BlogCatalog;
 use App\Support\CmsPageCatalog;
 use App\Support\CrmAccess;
 use App\Support\DestinationCatalog;
+use App\Support\DubaiPage;
 use App\Support\EventCatalog;
 use App\Support\ScholarshipCatalog;
 use App\Support\ServiceCatalog;
@@ -650,6 +651,30 @@ class AdminController extends Controller
             'week' => (clone $baseQuery)->where('created_at', '>=', now()->subDays(6)->startOfDay())->count(),
             'destinationOptions' => (clone $baseQuery)->distinct()->orderBy('destination')->pluck('destination'),
             'sourcePage' => $sourcePage,
+        ]);
+    }
+
+    /**
+     * List enquiries submitted through the influencer copy of the Dubai page.
+     */
+    public function influencerLeads(Request $request): View
+    {
+        Gate::authorize('enquiries.view');
+
+        $sourcePage = DubaiPage::INFLUENCER_PATH;
+        $baseQuery = DB::table('counselling_enquiries')->where('source_page', $sourcePage);
+        $enquiries = $this->filteredEnquiries($request)
+            ->where('source_page', $sourcePage)
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.enquiries.influencer-leads', [
+            'enquiries' => $enquiries,
+            'total' => (clone $baseQuery)->count(),
+            'today' => (clone $baseQuery)->whereDate('created_at', today())->count(),
+            'week' => (clone $baseQuery)->where('created_at', '>=', now()->subDays(6)->startOfDay())->count(),
+            'sourcePage' => $sourcePage,
+            'publicUrl' => url($sourcePage),
         ]);
     }
 

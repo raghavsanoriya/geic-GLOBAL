@@ -214,6 +214,7 @@ if (env('GEIC_PUBLIC_WEBSITE_ONLY', false)) {
             Route::get('/duplicate-review', [LeadDuplicateReviewController::class, 'index'])->middleware('can:enquiries.view')->name('duplicates.index');
             Route::patch('/duplicate-review/{review}', [LeadDuplicateReviewController::class, 'update'])->whereNumber('review')->middleware('can:enquiries.review')->name('duplicates.update');
             Route::get('/landing-page-leads', [AdminController::class, 'landingPageLeads'])->middleware('can:enquiries.view')->name('landing-leads');
+            Route::get('/influencer-marketing-leads', [AdminController::class, 'influencerLeads'])->middleware('can:enquiries.view')->name('influencer-leads');
 
             Route::get('/ads', [AdminController::class, 'ads'])->middleware('can:ads.view')->name('ads.index');
             Route::post('/ads/accounts', [AdminController::class, 'storeAdAccount'])->middleware('can:ads.manage')->name('ads.accounts.store');
@@ -394,6 +395,12 @@ Route::post('/dubai/enquire', [CounsellingEnquiryController::class, 'storeDubai'
     ->name('dubai.enquire');
 // Apache's trailing-slash rule rewrites /dubai/ to the release bridge path.
 Route::get('/_geic_release/dubai', [DubaiPageController::class, 'canonical'])->name('dubai.canonical');
+// Influencer copy of the Dubai page; its enquiries are kept as influencer marketing leads.
+Route::get('/dubai-copy', [DubaiPageController::class, 'influencer'])->name('dubai-copy.show');
+Route::post('/dubai-copy/enquire', [CounsellingEnquiryController::class, 'storeDubaiInfluencer'])
+    ->middleware('throttle:10,1')
+    ->name('dubai-copy.enquire');
+Route::get('/_geic_release/dubai-copy', [DubaiPageController::class, 'influencerCanonical'])->name('dubai-copy.canonical');
 
 // The agent workspace is an internal tool and is not part of the public site.
 Route::get('/ai-agents', [MirrorPageController::class, 'show'])
