@@ -59,12 +59,14 @@ class DubaiInfluencerPageTest extends TestCase
         $this->post(route('dubai-copy.enquire'), $this->enquiry());
         $this->post(route('dubai.enquire'), $this->enquiry(['full_name' => 'Main Campaign Lead', 'email' => 'main.lead@example.com', 'phone' => '+91 91234 56789']));
 
-        $this->actingAs($this->admin(['admin_role' => 'counsellor', 'admin_permissions' => ['enquiries.view']]))
+        $response = $this->actingAs($this->admin(['admin_role' => 'counsellor', 'admin_permissions' => ['enquiries.view']]))
             ->get(route('admin.influencer-leads'))
             ->assertOk()
             ->assertSee('Influencer Marketing Leads')
-            ->assertSee('Priya Sharma')
-            ->assertDontSee('Main Campaign Lead');
+            ->assertViewHas('total', 1);
+
+        $listedNames = collect($response->viewData('enquiries')->items())->pluck('full_name')->all();
+        $this->assertSame(['Priya Sharma'], $listedNames);
     }
 
     public function test_influencer_leads_page_requires_enquiry_access(): void
