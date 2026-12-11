@@ -25,6 +25,7 @@ use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -676,7 +677,52 @@ class AdminController extends Controller
             'week' => (clone $baseQuery)->where('created_at', '>=', now()->subDays(6)->startOfDay())->count(),
             'sourcePage' => $sourcePage,
             'publicUrl' => url($sourcePage),
+            'influencerTraffic' => $this->influencerTraffic($request, $sourcePages),
         ]);
+    }
+
+    /**
+     * Visits and leads on the influencer page grouped by the influencer tag in the shared link.
+     *
+     * The tag is utm_campaign, falling back to utm_source; visits without either are "Untagged".
+     *
+     * @param  array<int, string>  $sourcePages
+     * @return Collection<int, object{influencer: string, visits: int, visitors: int, leads: int, last_seen: ?string}>
+     */
+    private function influencerTraffic(Request $request, array $sourcePages): Collection
+    {
+        $tag = "COALESCE(NULLIF(utm_campaign, ''), NULLIF(utm_source, ''), 'Untagged')";
+        $withinDates = fn ($query) => $query
+            ->when($request->filled('from'), fn ($inner) => $inner->whereDate('created_at', '>=', $request->string('from')->toString()))
+            ->when($request->filled('to'), fn ($inner) => $inner->whereDate('created_at', '<=', $request->string('to')->toString()));
+
+        $visits = DB::table('site_events')
+            ->where('event_type', 'page_view')
+            ->whereIn('path', $sourcePages)
+            ->tap($withinDates)
+            ->selectRaw("{$tag} as influencer, count(*) as visits, count(distinct visitor_hash) as visitors, max(created_at) as last_seen")
+            ->groupByRaw($tag)
+            ->get()
+            ->keyBy('influencer');
+
+        $leads = DB::table('counselling_enquiries')
+            ->whereIn('source_page', $sourcePages)
+            ->tap($withinDates)
+            ->selectRaw("{$tag} as influencer, count(*) as leads, max(created_at) as last_seen")
+            ->groupByRaw($tag)
+            ->get()
+            ->keyBy('influencer');
+
+        return $visits->keys()->merge($leads->keys())->unique()
+            ->map(fn (string $influencer): object => (object) [
+                'influencer' => $influencer,
+                'visits' => (int) ($visits[$influencer]->visits ?? 0),
+                'visitors' => (int) ($visits[$influencer]->visitors ?? 0),
+                'leads' => (int) ($leads[$influencer]->leads ?? 0),
+                'last_seen' => max($visits[$influencer]->last_seen ?? null, $leads[$influencer]->last_seen ?? null),
+            ])
+            ->sortByDesc(fn (object $row): array => [$row->leads, $row->visits])
+            ->values();
     }
 
     public function leadExport(Request $request): View

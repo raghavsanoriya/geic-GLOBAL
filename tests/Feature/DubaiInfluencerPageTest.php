@@ -92,6 +92,30 @@ class DubaiInfluencerPageTest extends TestCase
         $this->assertSame(['Priya Sharma'], $listedNames);
     }
 
+    public function test_traffic_is_grouped_by_the_influencer_tag_in_the_link(): void
+    {
+        $visit = fn (string $visitor, ?string $campaign, string $path = '/dubai-influencer') => DB::table('site_events')->insert([
+            'event_type' => 'page_view', 'path' => $path, 'utm_source' => $campaign ? 'influencer' : null,
+            'utm_campaign' => $campaign, 'visitor_hash' => $visitor, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $visit('visitor-a', 'priya-sharma');
+        $visit('visitor-a', 'priya-sharma');
+        $visit('visitor-b', 'priya-sharma');
+        $visit('visitor-c', null);
+        $visit('visitor-d', 'priya-sharma', '/dubai');
+        $this->post(route('dubai-influencer.enquire'), $this->enquiry(['utm_source' => 'influencer', 'utm_campaign' => 'priya-sharma']));
+
+        $response = $this->actingAs($this->admin(['admin_role' => 'counsellor', 'admin_permissions' => ['enquiries.view']]))
+            ->get(route('admin.influencer-leads'))
+            ->assertOk()
+            ->assertSee('Traffic by influencer');
+
+        $traffic = $response->viewData('influencerTraffic')->keyBy('influencer');
+        $this->assertSame(['priya-sharma', 'Untagged'], $traffic->keys()->all());
+        $this->assertSame([3, 2, 1], [$traffic['priya-sharma']->visits, $traffic['priya-sharma']->visitors, $traffic['priya-sharma']->leads]);
+        $this->assertSame([1, 1, 0], [$traffic['Untagged']->visits, $traffic['Untagged']->visitors, $traffic['Untagged']->leads]);
+    }
+
     public function test_influencer_leads_page_requires_enquiry_access(): void
     {
         $this->actingAs($this->admin(['admin_role' => 'counsellor', 'admin_permissions' => ['content.manage']]))
