@@ -39,7 +39,7 @@ class DubaiPageController extends Controller
      */
     public function influencer(DubaiCounsellingSlots $slots): View
     {
-        return $this->render($slots, route('dubai-copy.enquire'), DubaiPage::INFLUENCER_PATH);
+        return $this->render($slots, route('dubai-influencer.enquire'), DubaiPage::INFLUENCER_PATH);
     }
 
     private function render(DubaiCounsellingSlots $slots, string $enquireUrl, string $canonicalPath): View

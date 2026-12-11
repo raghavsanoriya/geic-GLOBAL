@@ -396,11 +396,14 @@ Route::post('/dubai/enquire', [CounsellingEnquiryController::class, 'storeDubai'
 // Apache's trailing-slash rule rewrites /dubai/ to the release bridge path.
 Route::get('/_geic_release/dubai', [DubaiPageController::class, 'canonical'])->name('dubai.canonical');
 // Influencer copy of the Dubai page; its enquiries are kept as influencer marketing leads.
-Route::get('/dubai-copy', [DubaiPageController::class, 'influencer'])->name('dubai-copy.show');
-Route::post('/dubai-copy/enquire', [CounsellingEnquiryController::class, 'storeDubaiInfluencer'])
+Route::get('/dubai-influencer', [DubaiPageController::class, 'influencer'])->name('dubai-influencer.show');
+Route::post('/dubai-influencer/enquire', [CounsellingEnquiryController::class, 'storeDubaiInfluencer'])
     ->middleware('throttle:10,1')
-    ->name('dubai-copy.enquire');
-Route::get('/_geic_release/dubai-copy', [DubaiPageController::class, 'influencerCanonical'])->name('dubai-copy.canonical');
+    ->name('dubai-influencer.enquire');
+Route::get('/_geic_release/dubai-influencer', [DubaiPageController::class, 'influencerCanonical'])->name('dubai-influencer.canonical');
+// The influencer page first went live at /dubai-copy; keep shared links working.
+Route::get('/dubai-copy', [DubaiPageController::class, 'influencerCanonical'])->name('dubai-copy.redirect');
+Route::get('/_geic_release/dubai-copy', [DubaiPageController::class, 'influencerCanonical']);
 
 // The agent workspace is an internal tool and is not part of the public site.
 Route::get('/ai-agents', [MirrorPageController::class, 'show'])
