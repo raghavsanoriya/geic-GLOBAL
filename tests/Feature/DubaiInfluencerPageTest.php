@@ -116,6 +116,21 @@ class DubaiInfluencerPageTest extends TestCase
         $this->assertSame([1, 1, 0], [$traffic['Untagged']->visits, $traffic['Untagged']->visitors, $traffic['Untagged']->leads]);
     }
 
+    public function test_dashboard_shows_traffic_by_influencer(): void
+    {
+        DB::table('site_events')->insert([
+            'event_type' => 'page_view', 'path' => '/dubai-influencer', 'utm_source' => 'influencer',
+            'utm_campaign' => 'priya-sharma', 'visitor_hash' => 'visitor-a', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin())
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Traffic by influencer')
+            ->assertSee('priya-sharma')
+            ->assertSee(route('admin.influencer-leads'), false);
+    }
+
     public function test_influencer_leads_page_requires_enquiry_access(): void
     {
         $this->actingAs($this->admin(['admin_role' => 'counsellor', 'admin_permissions' => ['content.manage']]))

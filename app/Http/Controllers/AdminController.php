@@ -507,6 +507,9 @@ class AdminController extends Controller
             'topPages' => $topPages,
             'topCampaigns' => $topCampaigns,
             'leadSources' => $leadSources,
+            'influencerTraffic' => $canViewEnquiries
+                ? $this->influencerTraffic(new Request, [DubaiPage::INFLUENCER_PATH, DubaiPage::LEGACY_INFLUENCER_PATH])->take(5)
+                : collect(),
         ]);
     }
 
