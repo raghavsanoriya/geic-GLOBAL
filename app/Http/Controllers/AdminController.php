@@ -662,9 +662,10 @@ class AdminController extends Controller
         Gate::authorize('enquiries.view');
 
         $sourcePage = DubaiPage::INFLUENCER_PATH;
-        $baseQuery = DB::table('counselling_enquiries')->where('source_page', $sourcePage);
+        $sourcePages = [DubaiPage::INFLUENCER_PATH, DubaiPage::LEGACY_INFLUENCER_PATH];
+        $baseQuery = DB::table('counselling_enquiries')->whereIn('source_page', $sourcePages);
         $enquiries = $this->filteredEnquiries($request)
-            ->where('source_page', $sourcePage)
+            ->whereIn('source_page', $sourcePages)
             ->paginate(20)
             ->withQueryString();
 

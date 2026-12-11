@@ -14,30 +14,53 @@ class DubaiInfluencerPageTest extends TestCase
 
     public function test_influencer_copy_renders_the_dubai_page_with_its_own_form(): void
     {
-        $this->get('/dubai-copy')
+        $this->get('/dubai-influencer')
             ->assertOk()
             ->assertSee('Study In Dubai With')
-            ->assertSee('action="'.route('dubai-copy.enquire').'"', false)
+            ->assertSee('action="'.route('dubai-influencer.enquire').'"', false)
             ->assertDontSee('action="'.route('dubai.enquire').'"', false)
-            ->assertSee('<link rel="canonical" href="'.url('/dubai-copy').'">', false);
+            ->assertSee('<link rel="canonical" href="'.url('/dubai-influencer').'">', false);
     }
 
     public function test_trailing_slash_bridge_path_redirects_to_the_influencer_copy(): void
     {
-        $this->get('/_geic_release/dubai-copy?utm_source=instagram')->assertRedirect('/dubai-copy?utm_source=instagram');
+        $this->get('/_geic_release/dubai-influencer?utm_source=instagram')->assertRedirect('/dubai-influencer?utm_source=instagram');
+    }
+
+    public function test_old_dubai_copy_link_redirects_permanently_to_the_influencer_page(): void
+    {
+        $this->get('/dubai-copy?utm_source=instagram')
+            ->assertStatus(301)
+            ->assertRedirect('/dubai-influencer?utm_source=instagram');
+    }
+
+    public function test_leads_saved_under_the_old_dubai_copy_path_still_appear_in_admin(): void
+    {
+        DB::table('counselling_enquiries')->insert([
+            'destination' => 'Dubai & UAE', 'full_name' => 'Early Influencer Lead', 'email' => 'early@example.com',
+            'phone' => '9000000009', 'city' => 'Indore', 'study_level' => 'Undergraduate',
+            'preferred_intake' => 'September intake', 'english_test' => 'Not sure yet', 'source' => 'website',
+            'source_page' => '/dubai-copy', 'source_form' => 'Influencer marketing lead', 'metadata' => '{}',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin(['admin_role' => 'counsellor', 'admin_permissions' => ['enquiries.view']]))
+            ->get(route('admin.influencer-leads'))
+            ->assertOk()
+            ->assertViewHas('total', 1);
     }
 
     public function test_influencer_enquiry_is_stored_as_an_influencer_marketing_lead(): void
     {
-        $this->post(route('dubai-copy.enquire'), $this->enquiry(['utm_source' => 'instagram']))
-            ->assertRedirect('/dubai-copy#contact')
+        $this->post(route('dubai-influencer.enquire'), $this->enquiry(['utm_source' => 'instagram']))
+            ->assertRedirect('/dubai-influencer#contact')
             ->assertSessionHas('enquiry_success')
             ->assertSessionHas('dubai_lead', true);
 
         $this->assertDatabaseHas('counselling_enquiries', [
             'destination' => 'Dubai & UAE',
             'email' => 'influencer.lead@example.com',
-            'source_page' => '/dubai-copy',
+            'source_page' => '/dubai-influencer',
             'source_form' => 'Influencer marketing lead',
             'utm_source' => 'instagram',
         ]);
@@ -47,8 +70,8 @@ class DubaiInfluencerPageTest extends TestCase
 
     public function test_invalid_influencer_enquiry_returns_to_the_influencer_copy(): void
     {
-        $this->post(route('dubai-copy.enquire'), $this->enquiry(['email' => '', 'consent' => '']))
-            ->assertRedirect('/dubai-copy#contact')
+        $this->post(route('dubai-influencer.enquire'), $this->enquiry(['email' => '', 'consent' => '']))
+            ->assertRedirect('/dubai-influencer#contact')
             ->assertSessionHasErrors(['email', 'consent']);
 
         $this->assertDatabaseCount('counselling_enquiries', 0);
@@ -56,7 +79,7 @@ class DubaiInfluencerPageTest extends TestCase
 
     public function test_influencer_leads_page_lists_only_influencer_leads(): void
     {
-        $this->post(route('dubai-copy.enquire'), $this->enquiry());
+        $this->post(route('dubai-influencer.enquire'), $this->enquiry());
         $this->post(route('dubai.enquire'), $this->enquiry(['full_name' => 'Main Campaign Lead', 'email' => 'main.lead@example.com', 'phone' => '+91 91234 56789']));
 
         $response = $this->actingAs($this->admin(['admin_role' => 'counsellor', 'admin_permissions' => ['enquiries.view']]))
