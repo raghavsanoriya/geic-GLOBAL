@@ -47,7 +47,7 @@
                         <div class="tg-alert tg-alert-error" role="alert"><i class="fas fa-exclamation-circle"></i><div><b>Please check the highlighted fields.</b></div></div>
                     @endif
 
-                    <form method="POST" action="{{ route('dubai.enquire') }}" novalidate>
+                    <form method="POST" action="{{ $enquireUrl ?? route('dubai.enquire') }}" novalidate>
                         @csrf
                         <div class="tg-hp" aria-hidden="true"><label for="enq-website">Website</label><input type="text" id="enq-website" name="website" tabindex="-1" autocomplete="off"></div>
                         <div class="row g-4">

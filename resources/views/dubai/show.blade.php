@@ -20,7 +20,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $page['meta_title'] }}</title>
     <meta name="description" content="{{ $page['meta_description'] }}">
-    <link rel="canonical" href="{{ url('/dubai') }}">
+    <link rel="canonical" href="{{ $canonicalUrl ?? url('/dubai') }}">
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

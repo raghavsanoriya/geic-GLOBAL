@@ -20,6 +20,12 @@ class DubaiPage
 
     public const PUBLIC_PATH = '/dubai';
 
+    /** Duplicate of /dubai shared with influencers; its leads are kept apart from the main campaign. */
+    public const INFLUENCER_PATH = '/dubai-copy';
+
+    /** Source form recorded on enquiries from the influencer copy of the page. */
+    public const INFLUENCER_SOURCE_FORM = 'Influencer marketing lead';
+
     public const TRACKING_KEY = 'integration.dubai_tracking';
 
     /** Matches the existing /destinations/dubai enquiries so filters and CRM country stay unified. */
